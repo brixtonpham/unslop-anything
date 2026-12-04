@@ -3263,7 +3263,7 @@ const rules = [
       }
       if (stack === "swift") {
         const isFaintAlpha = (raw) => { const v = Number(raw); return v >= 0.05 && v <= 0.2; };
-        const isFaint = (s) => /\.(?:tertiary|quaternary)\b/.test(s) || matches(/\.opacity\s*\(\s*(\d*\.?\d+)\s*\)/, s).some((x) => isFaintAlpha(x[1]));
+        const isFaint = (s) => /\.(?:tertiary|quaternary)\b/.test(s) || [...matches(/\.opacity\s*\(\s*(\d*\.?\d+)\s*\)/, s)].some((x) => isFaintAlpha(x[1]));
         const hasTileFrame = (arg) => {
           const fm = /^\s*\(\s*width:\s*(\d+(?:\.\d+)?)\s*,\s*height:\s*(\d+(?:\.\d+)?)\s*\)/.exec(arg);
           if (!fm) return false;
