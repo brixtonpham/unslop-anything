@@ -7634,11 +7634,13 @@ test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...
     "        RoundedRectangle(cornerRadius: 10, style: .continuous)",
     "            .fill(Color.blue.opacity(0.12))",
     "    }",
-  ].join("\n")), [1, 4, 10]);
+    'Image(systemName: "bolt.fill").frame(width: 56.0, height: 56.0).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.125)))',
+  ].join("\n")), [1, 4, 10, 16]);
   assert.deepStrictEqual(lines([
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(Circle().fill(Color.blue.opacity(0.12)))',
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background { Capsule().fill(Color.blue.opacity(0.12)) }',
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.5)))',
+    'Image(systemName: "bolt.fill").frame(width: 56.5, height: 56.5).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.12)))',
     'Image(systemName: "bolt.fill").frame(width: 80, height: 80).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.12)))',
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 10).stroke(Color.blue.opacity(0.12)))',
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue))',
