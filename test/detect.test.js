@@ -6485,6 +6485,49 @@ test("status-dot reads effective declarations within one CSS rule", () => {
   assert.strictEqual(dots(`<div style="color:red; width:8px;"></div>\n<span style='color:red; width:8px; height:8px;'></span>\n<span style='color:red; border-radius:50%;'></span>`, "a.html"), 0);
 });
 
+test("status-dot flags small Flutter CircleAvatar dots without image or child (issue #560)", () => {
+  const lines = (src) => scanSource(src, "status.dart").filter((f) => f.rule === "status-dot").map((f) => f.line);
+
+  // Exact issue repro and boundary radii (1.5 to 6, matching small 3..12 diameter).
+  assert.deepStrictEqual(lines([
+    "Row(children: [",
+    "  CircleAvatar(radius: 4, backgroundColor: Colors.green),",
+    '  Text("Online"),',
+    "])",
+  ].join("\n")), [2]);
+  assert.deepStrictEqual(lines([
+    "const CircleAvatar(radius: 1.5, backgroundColor: Colors.red),",
+    "CircleAvatar(",
+    "  backgroundColor: Colors.green,",
+    "  radius: 6.0,",
+    "),",
+    "CircleAvatar(radius: 4, key: const ValueKey('child: ignored'), backgroundColor: Colors.green),",
+  ].join("\n")), [1, 2, 6]);
+  // Outer avatar is large with a child; only the nested small dot counts, on its own line.
+  assert.deepStrictEqual(lines([
+    "CircleAvatar(",
+    "  radius: 20,",
+    "  child: CircleAvatar(radius: 4, backgroundColor: Colors.green),",
+    ")",
+  ].join("\n")), [3]);
+
+  // Near misses stay quiet: out-of-range radius, image/child content, default radius, nested args, strings/comments.
+  assert.deepStrictEqual(lines([
+    "CircleAvatar(radius: 20, backgroundColor: Colors.green),",
+    "CircleAvatar(radius: 1.4, backgroundColor: Colors.green),",
+    "CircleAvatar(radius: 6.1, backgroundColor: Colors.green),",
+    "CircleAvatar(radius: 5, backgroundImage: NetworkImage(url)),",
+    "CircleAvatar(radius: 5, foregroundImage: AssetImage('badge.png')),",
+    "CircleAvatar(radius: 5, child: Text('A')),",
+    "CircleAvatar(backgroundColor: Colors.green),",
+    "CircleAvatar(minRadius: 4, maxRadius: 4, backgroundColor: Colors.green),",
+    "CircleAvatar(backgroundColor: colorFor(radius: 4)),",
+    "CircleAvatar(radius: 4 + 16, backgroundColor: Colors.green),",
+    'final example = "CircleAvatar(radius: 4, backgroundColor: Colors.green)";',
+    "// CircleAvatar(radius: 4, backgroundColor: Colors.green)",
+  ].join("\n")), []);
+});
+
 test("default-lucide flags three stock feature icons once, on the import line", () => {
   const rulesFor = (src, file = "Features.tsx") => scanSource(src, file).filter((f) => f.rule === "default-lucide");
   const icons = (attrs = "") => [

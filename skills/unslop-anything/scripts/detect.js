@@ -2661,6 +2661,24 @@ const rules = [
           const w = /width:\s*(\d+(?:\.\d+)?)/.exec(around);
           if (w && small(+w[1])) hits.push(m.index);
         }
+        if (code.includes("CircleAvatar")) {
+          // Small CircleAvatar with no image or child draws the same status dot (issue #560).
+          const dart = maskStrings(code, "dart");
+          const radiusArg = /\s*radius\s*:\s*/y;
+          const avatarContent = /\s*(?:backgroundImage|foregroundImage|child)\s*:\s*/y;
+          let spent = 0;
+          for (const m of matches(/\bCircleAvatar\s*\(/, dart)) {
+            if (spent > SCAN_BUDGET) break;
+            const open = m.index + m[0].length - 1;
+            const close = closeIndex(dart, open);
+            spent += (close >= 0 ? close : dart.length) - open;
+            if (close < 0) continue;
+            const r = namedCallArgument(dart, open + 1, close - 1, radiusArg).trim();
+            if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(r) || !small(+r * 2)) continue;
+            if (namedCallArgument(dart, open + 1, close - 1, avatarContent).trim()) continue;
+            hits.push(m.index);
+          }
+        }
       }
       return hits;
     },
