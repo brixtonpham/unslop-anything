@@ -2273,6 +2273,38 @@ test("reduced-motion reads a Tailwind @apply animation in a stylesheet", () => {
   assert.deepStrictEqual(rulesFor(".a {\n  @apply transition-all;\n}\n"), []);
 });
 
+test("reduced-motion skips hyphenated names, CSS variables, paths and filenames around Tailwind animate tokens", () => {
+  const lines = (src, file = "a.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // Hyphenated custom classes, package/attribute names, CSS custom properties, URL paths and filenames are not Tailwind animate-* classes.
+  assert.deepStrictEqual(lines('import AnimateHeight from "react-animate-height";\n'), []);
+  assert.deepStrictEqual(lines('el.style.setProperty("--animate-duration", "200ms");\n', "a.ts"), []);
+  assert.deepStrictEqual(lines('<div style={{ "--animate-fade": "fade 0.3s ease" }} />\n'), []);
+  assert.deepStrictEqual(lines('<div style={{ transitionDuration: "var(--animate-duration)" }} />\n'), []);
+  assert.deepStrictEqual(lines('const el = document.querySelector("[data-animate-in]");\n', "a.ts"), []);
+  assert.deepStrictEqual(lines('<div className="btn-animate-fade" />\n'), []);
+  assert.deepStrictEqual(lines('<a href="/docs/animate-on-scroll">Scroll docs</a>\n'), []);
+  assert.deepStrictEqual(lines('<a href="animate-on-scroll/guide">Scroll guide</a>\n'), []);
+  assert.deepStrictEqual(lines('<img src="animate-hero.svg" alt="Hero" />\n'), []);
+  assert.deepStrictEqual(lines('<div className="card-animate-in animate-pulse rounded bg-zinc-200" />\n'), []);
+  assert.deepStrictEqual(lines(".btn { @apply btn-animate-fade; }\n", "app.css"), []);
+  // Real Tailwind animate-* classes beside those tokens and stacked variants still report.
+  assert.deepStrictEqual(lines('<div className="btn-animate-fade animate-bounce" />\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="hover:animate-pulse bg-emerald-400" />\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="group-hover/card:!animate-bounce" />\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="animate-bounce!" />\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="animate-[fadeIn_0.5s]" />\n'), [1]);
+  assert.deepStrictEqual(lines('<div style={{ animation: "var(--animate-bounce)" }} />\n'), [1]);
+  assert.deepStrictEqual(lines(".btn { @apply btn-animate-fade animate-bounce; }\n", "app.css"), [1]);
+  // Hyphenated motion-* tokens do not count as Tailwind motion-safe:/motion-reduce: guards, while stacked variants still do.
+  assert.deepStrictEqual(lines('<div className="btn-motion-reduce:foo animate-bounce" />\n'), [1]);
+  assert.deepStrictEqual(lines('const c = cn("animate-bounce", "btn-motion-reduce:foo");\n'), [1]);
+  assert.deepStrictEqual(lines(".btn { @apply btn-motion-reduce:foo animate-bounce; }\n", "app.css"), [1]);
+  assert.deepStrictEqual(lines('<div className="sm:motion-reduce:animate-none animate-bounce" />\n'), []);
+  assert.deepStrictEqual(lines('const c = cn("animate-bounce", "dark:motion-safe:animate-bounce");\n'), []);
+  assert.deepStrictEqual(lines(".btn { @apply animate-bounce sm:motion-reduce:animate-none; }\n", "app.css"), []);
+});
+
 test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #580)", () => {
   const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
   const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
