@@ -7938,14 +7938,15 @@ const rules = [
       const keepsFocusStyle = (around) => {
         // The removal token itself, with any variants (`focus:outline-none`,
         // Tailwind v4's `focus-visible:outline-hidden`), must not count as the
-        // replacement focus style it is missing.
-        const withoutMatch = around.replace(/(?<![\w:-])(?:[\w-]+:)*!?outline-(?:none|hidden|0)\b!?/g, "");
+        // replacement focus style it is missing. Non-token boundaries keep
+        // fractional widths (`focus:outline-0.5`) and hyphenated names intact.
+        const withoutMatch = around.replace(/(?<![\w:-])(?:[\w-]+:)*!?outline-(?:none|hidden|0)(?![\w./-])!?/g, "");
         // `focus:ring-0`, `focus:shadow-none` and friends remove the focus
         // indicator just like `outline-none` does, so they are not the
         // replacement focus style either (#398). Variants may stack before
         // the focus variant (`sm:focus:ring-0`), so those are stripped too.
         // `focus:border-none` removes the border like `focus:border-0` (#1104).
-        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):!?(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0|none)|outline-0)\b!?/g, "")
+        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):!?(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0|none)|outline-0)(?![\w.-])!?/g, "")
           // A focus class that only sets z-index, ring offset, cursor or placeholder color draws nothing (#829).
           .replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:-?z-|ring-offset-|cursor-|placeholder-)[^\s"'`]+/g, "");
         return /\b(?:focus|focus-visible|focus-within|group-focus-visible|peer-focus-visible):|data-\[(?:highlighted|selected|focus|focused)|aria-selected:|data-\[state=/.test(withoutRemovals);
@@ -7956,8 +7957,10 @@ const rules = [
       let nextLt = code.indexOf("<");
       let tag = null;
       // Tailwind's `outline-0` sets `outline-width: 0px`, which hides the ring
-      // like `outline-none` does (#283).
-      for (const m of matches(/["'`][^"'`\n]*\b(?:focus(?:-visible)?:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
+      // like `outline-none` does (#283). Guard against hyphens, slashes and
+      // fractional widths so `btn-outline-none`, `/docs/outline-none` and
+      // `focus:outline-0.5` stay quiet.
+      for (const m of matches(/["'`][^"'`\n]*(?<![\w/-])outline-(?:none|hidden|0)(?![\w./-])[^"'`\n]*["'`]/, code)) {
         // Focus styles often sit in another string of the same cn(...) call,
         // but a replacement on a different element is not one (#398).
         // No distance cap: a long cn(...) call may start far before the matched string. A call closed before
@@ -8105,7 +8108,7 @@ const rules = [
       // at-rule removes the focus ring like the same classes in a class string
       // (issue #706). Each line is judged on its own, by the same rule.
       for (const m of applyDirectives(code, stack)) {
-        const at = m[0].search(/\boutline-(?:none|hidden|0)\b/);
+        const at = m[0].search(/(?<![\w/-])outline-(?:none|hidden|0)(?![\w./-])/);
         if (at === -1) continue;
         const open = code.lastIndexOf("{", m.index);
         const close = code.indexOf("}", m.index);

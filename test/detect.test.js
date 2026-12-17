@@ -4283,6 +4283,28 @@ test("focus-removed reads a Tailwind @apply line like a class string (issue #706
   assert.deepStrictEqual(lines(vue, "Button.vue"), [4]);
 });
 
+test("focus-removed skips hyphenated class names, paths and fractional widths around outline tokens", () => {
+  const lines = (src, file = "a.tsx") => scanSource(src, file).filter((f) => f.rule === "focus-removed").map((f) => f.line);
+  // Hyphenated custom classes, URL paths and fractional widths are not Tailwind outline removals.
+  assert.deepStrictEqual(lines('<button className="btn-outline-none">Save</button>\n'), []);
+  assert.deepStrictEqual(lines('<div className="border-outline-0">Card</div>\n'), []);
+  assert.deepStrictEqual(lines('<button className="card-outline-hidden">View</button>\n'), []);
+  assert.deepStrictEqual(lines('<button className="outline-none-custom">Save</button>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/docs/outline-none">Outline docs</a>\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="outline-none focus:outline-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="outline-none focus:ring-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="outline-none focus:border-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('.btn { @apply btn-outline-none; }\n', "app.css"), []);
+  assert.deepStrictEqual(lines('.btn { @apply focus:outline-0.5; }\n', "app.css"), []);
+  assert.deepStrictEqual(lines('.btn { @apply outline-none focus:outline-0.5; }\n', "app.css"), []);
+  // Real Tailwind outline removals beside those tokens still report.
+  assert.deepStrictEqual(lines('<button className="btn-outline-none focus:outline-none">Save</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none!" aria-label="Search" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-0!" aria-label="Search" />\n'), [1]);
+  assert.deepStrictEqual(lines('.btn { @apply btn-outline-none focus:outline-none; }\n', "app.css"), [1]);
+});
+
 test("focus-removed treats focus:ring-0 and focus:shadow-none as removals, not replacements (issue #398)", () => {
   const lines = (src, file = "Form.tsx") => scanSource(src, file).filter((f) => f.rule === "focus-removed").map((f) => f.line);
   // Issue #398 repro:
