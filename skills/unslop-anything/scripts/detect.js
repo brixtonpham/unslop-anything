@@ -8809,7 +8809,8 @@ const rules = [
         dynamicWord = /^(?:var|calc|min|max|clamp|env)$/i,
         timeToken = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?m?s$/i,
         zeroTime = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?m?s$/i,
-        zeroDur = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?(?:m?s)?$/i;
+        zeroDur = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?(?:m?s)?$/i,
+        unitlessNum = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
       const readShorthandValue = (start, quote, jsxAttr) => {
         if (quote) {
           for (let i = start; i < code.length; i++) {
@@ -9060,8 +9061,9 @@ const rules = [
               if (clean.includes("${")) {
                 lastDurs = ["__dynamic__"];
               } else {
-                lastDurs = splitCssValue(clean, ",").map((s) => s.trim()).filter(Boolean);
-                if (lastDurs.length === 0) lastDurs = ["__dynamic__"];
+                const durs = splitCssValue(clean, ",").map((s) => s.trim()).filter(Boolean);
+                if (durs.some((s) => unitlessNum.test(s))) continue;
+                lastDurs = durs.length === 0 ? ["__dynamic__"] : durs;
               }
               durImp = true;
             }
@@ -9093,8 +9095,9 @@ const rules = [
             if ((quoted === "`" || mode === "css" || !quoted) && clean.includes("${")) {
               lastDurs = ["__dynamic__"];
             } else {
-              lastDurs = splitCssValue(clean, ",").map((s) => s.trim()).filter(Boolean);
-              if (lastDurs.length === 0) lastDurs = ["__dynamic__"];
+              const durs = splitCssValue(clean, ",").map((s) => s.trim()).filter(Boolean);
+              if (mode === "css" && durs.some((s) => unitlessNum.test(s))) continue;
+              lastDurs = durs.length === 0 ? ["__dynamic__"] : durs;
             }
             if (isImp) durImp = true;
           }
