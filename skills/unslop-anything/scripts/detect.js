@@ -8950,7 +8950,12 @@ const rules = [
       const stripOuterQuotes = (raw) => {
         const s = raw.trim();
         if (s.length >= 2 && (s[0] === "\"" || s[0] === "'" || s[0] === "`") && s[s.length - 1] === s[0]) {
-          return { text: s.slice(1, -1), quoted: s[0] };
+          const q = s[0];
+          for (let i = 1; i < s.length - 1; i++) {
+            if (s[i] === "\\") { i++; continue; }
+            if (s[i] === q) return { text: s, quoted: "" };
+          }
+          return { text: s.slice(1, -1), quoted: q };
         }
         return { text: s, quoted: "" };
       };
@@ -9018,19 +9023,35 @@ const rules = [
         if (!hasDurationOverride || allIndices.length === 0 || mode === "js-assign") return false;
         const rest = readRestOfBlock(start, mode, inlineQuote, !shorthandImportant);
         if (rest === null) return false;
+        const parsePropertyAll = (clean, quoted) => {
+          if (mode !== "css" && !quoted) return [0];
+          if (/^(?:initial|unset)$/i.test(clean)) return [0];
+          const next = [];
+          let i = 0;
+          for (const p of splitCssValue(clean, ",")) {
+            const t = p.trim();
+            if (!t) continue;
+            if (/(?<![\w-])all(?![\w-])/i.test(t) || /\b(?:var|env)\s*\(/i.test(t) || ((mode === "css" || quoted === "`") && t.includes("${"))) next.push(i);
+            i++;
+          }
+          return next;
+        };
         const entries = [];
         if (mode === "js-obj") {
           const pairRe = /^\s*(["']?)(?:(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)|(?:(?:Webkit|Moz|Ms|O)T|t)(ransition(?:Duration|Property)?))\1\s*:\s*([\s\S]*)$/;
           for (const item of splitCssValue(rest, ",")) {
             const p = pairRe.exec(item);
-            if (p) entries.push([(p[2] || `t${p[3]}`).toLowerCase(), p[4]]);
+            if (p) entries.push([(p[2] || `t${p[3]}`).toLowerCase(), stripOuterQuotes(p[4])]);
           }
         } else {
           const declRe = mode === "css"
             ? /(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)\s*:\s*([^;]*)/gi
             : /(?<![\w$-])(transition(?:Duration|Property)?)\s*=\s*(?:\{\s*([^}]*)\s*\}|"([^"]*)"|'([^']*)')/g;
           for (const d of matches(declRe, rest)) {
-            entries.push([d[1].toLowerCase(), mode === "jsx" ? (d[2] ?? d[3] ?? d[4] ?? "") : d[2]]);
+            const val = mode === "jsx"
+              ? (d[2] !== undefined ? stripOuterQuotes(d[2]) : { text: d[3] ?? d[4] ?? "", quoted: d[3] !== undefined ? "\"" : "'" })
+              : { text: d[2].trim(), quoted: "" };
+            entries.push([d[1].toLowerCase(), val]);
           }
         }
         let activeAll = allIndices.slice(), lastDurs = null;
@@ -9047,15 +9068,7 @@ const rules = [
               return false;
             }
             if (prop === "transition-property") {
-              const next = [];
-              let i = 0;
-              for (const p of splitCssValue(clean, ",")) {
-                const t = p.trim();
-                if (!t) continue;
-                if (/(?<![\w-])all(?![\w-])/.test(t) || /\b(?:var|env)\s*\(/i.test(t) || t.includes("${")) next.push(i);
-                i++;
-              }
-              activeAll = next;
+              activeAll = parsePropertyAll(clean, "");
               propImp = true;
             } else {
               if (clean.includes("${")) {
@@ -9069,8 +9082,7 @@ const rules = [
             }
           }
         }
-        for (const [prop, rawVal] of entries) {
-          const { text, quoted } = mode === "css" ? { text: rawVal.trim(), quoted: "" } : stripOuterQuotes(rawVal);
+        for (const [prop, { text, quoted }] of entries) {
           const isImp = /!\s*important\s*$/i.test(text);
           const clean = text.replace(/\s*!\s*important\s*$/i, "").trim();
           if (prop === "transition") {
@@ -9080,15 +9092,7 @@ const rules = [
           }
           if (prop === "transition-property" || prop === "transitionproperty") {
             if (!isImp && propImp) continue;
-            const next = [];
-            let i = 0;
-            for (const p of splitCssValue(clean, ",")) {
-              const t = p.trim();
-              if (!t) continue;
-              if (/(?<![\w-])all(?![\w-])/.test(t) || /\b(?:var|env)\s*\(/i.test(t) || t.includes("${")) next.push(i);
-              i++;
-            }
-            activeAll = next;
+            activeAll = parsePropertyAll(clean, quoted);
             if (isImp) propImp = true;
           } else {
             if (!isImp && durImp) continue;
