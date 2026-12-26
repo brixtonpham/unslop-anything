@@ -8822,7 +8822,7 @@ const rules = [
               if (!jsxAttr) {
                 let j = end;
                 while (j < code.length && /\s/.test(code[j])) j++;
-                if ("+.?|&".includes(code[j] || "")) return { value: null, end };
+                if (j < code.length && "+.?|&".includes(code[j])) return { value: null, end };
               }
               return { value: code.slice(start, i), end };
             }
@@ -8853,7 +8853,7 @@ const rules = [
           const layer = rawLayer.replace(/\s*!\s*important\s*$/i, "").trim();
           if (!layer) continue;
           const flat = topLevelOnly(layer, "(");
-          const namesAll = /(?<![\w-])all(?![\w-])/.test(flat);
+          const namesAll = /(?<![\w-])all(?![\w-])/i.test(flat);
           const tokens = flat.trim().split(/\s+/).filter(Boolean);
           const dynamic = /\b(?:var|calc|min|max|clamp|env)\s*\(/i.test(layer);
           const firstTime = tokens.find((t) => timeToken.test(t));
@@ -8862,7 +8862,7 @@ const rules = [
           if (namesAll) {
             if (dynamic || !firstTime || !zero) return { animates: true, allIndices, important };
             allIndices.push(idx);
-          } else if (dynamic && (/(?<![\w-])all(?![\w-])/.test(layer) || omittedProp)) {
+          } else if (dynamic && (/(?<![\w-])all(?![\w-])/i.test(layer) || omittedProp)) {
             return { animates: true, allIndices, important };
           } else if (!dynamic && firstTime && omittedProp) {
             if (!zero) return { animates: true, allIndices, important };
@@ -8894,6 +8894,8 @@ const rules = [
             }
             continue;
           }
+          if (mode === "js-obj" && depth === 0 && (c === '"' || c === "'") &&
+              /^(["'])(?:-(?:webkit|moz|ms|o)-)?transition\1\s*:/i.test(code.slice(i, i + 48))) return null;
           if (c === "/" && code[i + 1] === "*") {
             if (depth <= keepDepth) { flush(i); parts.push(" "); }
             const close = code.indexOf("*/", i + 2);
@@ -8960,7 +8962,7 @@ const rules = [
         return { text: s, quoted: "" };
       };
       const readBeforeInBlock = (beforePos, inlineQuote) => {
-        const floor = Math.max(0, beforePos - 8192);
+        const floor = 0;
         let depth = 0, q = "", blockStart = floor;
         for (let i = beforePos - 1; i >= floor; i--) {
           const c = code[i];
@@ -9024,7 +9026,7 @@ const rules = [
         const rest = readRestOfBlock(start, mode, inlineQuote, !shorthandImportant);
         if (rest === null) return false;
         const parsePropertyAll = (clean, quoted) => {
-          if (mode !== "css" && !quoted) return [0];
+          if (mode !== "css" && !quoted) return null;
           if (/^(?:initial|unset)$/i.test(clean)) return [0];
           const next = [];
           let i = 0;
@@ -9045,7 +9047,7 @@ const rules = [
           }
         } else {
           const declRe = mode === "css"
-            ? /(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)\s*:\s*([^;]*)/gi
+            ? /(?:^|[;{}])\s*(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)\s*:\s*([^;]*)/gi
             : /(?<![\w$-])(transition(?:Duration|Property)?)\s*=\s*(?:\{\s*([^}]*)\s*\}|"([^"]*)"|'([^']*)')/g;
           for (const d of matches(declRe, rest)) {
             const val = mode === "jsx"
@@ -9058,7 +9060,7 @@ const rules = [
         let propImp = shorthandImportant, durImp = shorthandImportant;
         if (mode === "css" && !shorthandImportant) {
           const prior = readBeforeInBlock(beforePos, inlineQuote);
-          const priorRe = /(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)\s*:\s*([^;]*)/gi;
+          const priorRe = /(?:^|[;{}])\s*(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)\s*:\s*([^;]*)/gi;
           for (const d of matches(priorRe, prior)) {
             const prop = d[1].toLowerCase();
             const text = d[2].trim();
@@ -9087,7 +9089,7 @@ const rules = [
           const clean = text.replace(/\s*!\s*important\s*$/i, "").trim();
           if (prop === "transition") {
             if (isImp || (!propImp && !durImp)) return false;
-            if (!propImp && !/(?<![\w-])all(?![\w-])/.test(clean)) activeAll = [];
+            if (!propImp && !/(?<![\w-])all(?![\w-])/i.test(clean)) activeAll = [];
             continue;
           }
           if (prop === "transition-property" || prop === "transitionproperty") {
@@ -9106,7 +9108,8 @@ const rules = [
             if (isImp) durImp = true;
           }
         }
-        if (!lastDurs || activeAll.length === 0) return false;
+        if (!lastDurs) return false;
+        if (activeAll === null) return lastDurs.some((duration) => !zeroDur.test(duration));
         return activeAll.some((i) => !zeroDur.test(lastDurs[i % lastDurs.length]));
       };
       for (const m of matches(re, matchCode)) {

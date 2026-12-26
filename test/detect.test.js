@@ -2479,6 +2479,19 @@ test("transition-all ignores zero-duration transition shorthands", () => {
   assert.deepStrictEqual(lines(".a { transition: 0s; }\n.b { transition: all 0.3s; }\n"), [2]);
   assert.deepStrictEqual(lines(".a { transition: all 0s; }\n.b { transition: all 0.3s; }\n"), [2]);
 
+  assert.deepStrictEqual(lines('el.style.transition = "all 0s"', 'a.js'), []);
+  for (const durations of ["0s, .3s", "0s, 0s"]) {
+    const expected = durations.includes(".3s") ? [1] : [];
+    assert.deepStrictEqual(lines(`const s = { transition: "all 0s", transitionProperty: props, transitionDuration: "${durations}" };`, "a.tsx"), expected);
+    assert.deepStrictEqual(lines(`<Box transition="all 0s" transitionProperty={props} transitionDuration="${durations}" />`, "a.tsx"), expected);
+  }
+
+  assert.deepStrictEqual(lines(".a { transition: all 0s; transition-duration: 1s; --note: transition-property: opacity; }"), [1]);
+  assert.deepStrictEqual(lines(".a { --note: transition-duration: .3s !important; transition: all 0s; }"), []);
+  assert.deepStrictEqual(lines(".a { transition: all 0s, ALL .3s; }"), [1]);
+  assert.deepStrictEqual(lines(`.a { transition-duration: .3s !important; ${"color:red;".repeat(900)}transition: all 0s; }`), [1]);
+  assert.deepStrictEqual(lines(`const style = { ${'"transition": "all 0s", '.repeat(3000)}transitionDuration: "0s" }`, "a.tsx"), []);
+
   // Repeated !important zero-duration shorthands stay linear time.
   const t0 = Date.now();
   assert.deepStrictEqual(
