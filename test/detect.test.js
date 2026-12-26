@@ -2492,6 +2492,9 @@ test("transition-all ignores zero-duration transition shorthands", () => {
   assert.deepStrictEqual(lines(`.a { transition-duration: .3s !important; ${"color:red;".repeat(900)}transition: all 0s; }`), [1]);
   assert.deepStrictEqual(lines(`const style = { ${'"transition": "all 0s", '.repeat(3000)}transitionDuration: "0s" }`, "a.tsx"), []);
 
+  assert.deepStrictEqual(lines('.a { content: "; transition-duration: 1s !important;"; transition: all 0s; }'), []);
+  assert.deepStrictEqual(lines(`.a { ${'content:"x";'.repeat(4000)}transition: all 0s; transition-duration: 1s; }`), [1]);
+
   // Repeated !important zero-duration shorthands stay linear time.
   const t0 = Date.now();
   assert.deepStrictEqual(

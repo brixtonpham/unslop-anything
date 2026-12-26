@@ -8993,7 +8993,10 @@ const rules = [
           const c = slice[i];
           if (q) {
             if (c === "\\") { i++; continue; }
-            if (c === q) q = "";
+            if (c === q) {
+              q = "";
+              if (depth === 0) segStart = i + 1;
+            }
             continue;
           }
           if (c === "/" && slice[i + 1] === "*") {
